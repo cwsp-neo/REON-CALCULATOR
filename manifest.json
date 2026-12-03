@@ -1,0 +1,16 @@
+{
+  "name": "RE:ON 구독료 산정 테이블 생성기",
+  "short_name": "RE:ON 구독료",
+  "description": "RE:ON 구독료 산정 테이블 생성기",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#5B4FC4",
+  "theme_color": "#5B4FC4",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

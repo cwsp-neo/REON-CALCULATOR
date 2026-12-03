@@ -2,9 +2,19 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RE:ON 구독료 산정 테이블 생성기 (v6 · 선수금 기준 · 모바일 최적화)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>RE:ON 구독료 산정 테이블 생성기</title>
+<meta name="theme-color" content="#5B4FC4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="RE:ON 구독료">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
   :root {
     --accent:  #2563eb;
@@ -141,6 +151,38 @@
   }
   .badge.combo { background:#f5f0ff; color:var(--accent2); }
 
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  /* ── PDF 리포트 (화면 밖 렌더링용, 거래처 송부용: RV 미노출) ── */
+  #pdfReport {
+    position: fixed; left: -12000px; top: 0; width: 1040px;
+    background: #fff; color: #0f172a; padding: 40px 44px 32px;
+    font-family: 'Pretendard','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;
+  }
+  #pdfReport .pr-head { display:flex; align-items:center; justify-content:space-between; padding-bottom:18px; border-bottom:3px solid #5b3cf5; }
+  #pdfReport .pr-logo { background:linear-gradient(135deg,#2f6bff,#8b2cf5 60%,#ff3d9a); color:#fff; font-weight:900; font-size:20px; padding:9px 18px; border-radius:10px; letter-spacing:.04em; }
+  #pdfReport .pr-title { font-size:26px; font-weight:800; margin-left:16px; }
+  #pdfReport .pr-date { font-size:14px; color:#64748b; }
+  #pdfReport .pr-cond { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin:22px 0 8px; }
+  #pdfReport .pr-box { background:#f5f3ff; border:1px solid #ddd6fe; border-radius:12px; padding:14px 18px; }
+  #pdfReport .pr-box .k { font-size:13px; color:#6d28d9; font-weight:700; margin-bottom:6px; }
+  #pdfReport .pr-box .v { font-size:22px; font-weight:800; }
+  #pdfReport .pr-sub { font-size:16px; font-weight:700; margin:22px 0 10px; color:#1e293b; }
+  #pdfReport table { width:100%; border-collapse:collapse; }
+  #pdfReport th { background:#f1f5f9; padding:10px 6px; font-size:13px; border:1px solid #cbd5e1; color:#1e293b; }
+  #pdfReport th.grp1 { background:#eef2ff; color:#2563eb; }
+  #pdfReport th.grp2 { background:#f5f0ff; color:#7c3aed; }
+  #pdfReport th.grpsum { background:#1e293b; color:#fff; }
+  #pdfReport td { padding:10px 6px; font-size:14px; border:1px solid #e2e8f0; text-align:right; }
+  #pdfReport td:first-child { text-align:center; }
+  #pdfReport .pr-foot { margin-top:22px; font-size:12px; color:#94a3b8; text-align:right; }
+
+  #pdfSheet { position:fixed; inset:0; background:rgba(15,23,42,.55); z-index:9999; display:flex; align-items:flex-end; justify-content:center; }
+  #pdfSheet .sheet { background:#fff; width:100%; max-width:480px; border-radius:18px 18px 0 0; padding:22px 18px calc(22px + env(safe-area-inset-bottom)); }
+  #pdfSheet .sheet h3 { font-size:16px; margin-bottom:4px; }
+  #pdfSheet .sheet p { font-size:12px; color:var(--text3); margin-bottom:14px; word-break:break-all; }
+  #pdfSheet .sheet .btn { width:100%; justify-content:center; padding:12px; font-size:14px; margin-top:8px; }
+
   @media (max-width: 860px) {
     .grid-3 { grid-template-columns: 1fr; }
     .grid-4 { grid-template-columns: 1fr; }
@@ -164,7 +206,8 @@
     .mode-tab { flex: 0 0 auto; padding: 8px 12px; font-size: 11px; }
     .card { padding: 12px; border-radius: 10px; }
     .card-title { flex-wrap: wrap; gap: 8px; }
-    .card-title .btn { width: 100%; justify-content: center; }
+    .card-title .btn-row { width: 100%; }
+    .card-title .btn-row .btn { flex: 1 1 0; justify-content: center; padding: 10px 6px; }
     .round-card { padding: 10px 12px; }
     th, td { font-size: 10px; padding: 7px 5px; }
     .form-label { font-size: 10px; }
@@ -179,7 +222,7 @@
   <div class="logo-area">
     <div class="logo-badge">RE:ON</div>
     <div>
-      <div class="page-title">🧮 구독료 산정 테이블 생성기 <span style="font-size:13px;font-weight:600;color:var(--accent2);background:#f5f0ff;padding:2px 8px;border-radius:10px;vertical-align:middle;">v6 · 선수금 기준 · 모바일 최적화</span></div>
+      <div class="page-title">🧮 구독료 산정 테이블 생성기 <span style="font-size:13px;font-weight:600;color:var(--accent2);background:#f5f0ff;padding:2px 8px;border-radius:10px;vertical-align:middle;">v7 · PDF 생성 · 앱 아이콘</span></div>
       <div class="page-sub" id="pageSub">기준값 1개 입력 → 설정한 단위로 10개 구간 자동 산출</div>
     </div>
   </div>
@@ -431,7 +474,10 @@
         <span class="dot" style="background:var(--green);"></span>
         <span id="tblTitle">구독료 산정 테이블</span>
       </div>
-      <button class="btn" onclick="downloadExcel()" style="border-color:#059669;color:#059669;">⬇️ 엑셀 다운로드</button>
+      <div class="btn-row">
+        <button class="btn" id="btnPdf" onclick="makePdf()" style="border-color:#dc2626;color:#dc2626;">📄 PDF 생성</button>
+        <button class="btn" onclick="downloadExcel()" style="border-color:#059669;color:#059669;">⬇️ 엑셀 다운로드</button>
+      </div>
     </div>
 
     <div id="gt-warn-rv" class="warn-box">⚠ 일부 구간에서 종료 잔가율이 10% 미만 또는 95% 초과입니다 — 해당 구간은 정상 범위 이탈로 표시됩니다</div>
@@ -1222,6 +1268,159 @@ function downloadExcel(){
     : `REON_구독료산정테이블_선수금기준_${stamp}.xlsx`;
 
   XLSX.writeFile(wb, filename);
+}
+
+/* ─── PDF 생성 (거래처 송부용 · RV/잔가율 미노출) ─── */
+function pdfRemoveRvCols(table){
+  // 헤더 그리드를 만들어 'RV…'/'잔가율' 열 위치를 찾아 thead/tbody에서 제거
+  const rows = [...table.tHead.rows];
+  const occ = [];  // occ[r][c] = true if occupied
+  const info = [];
+  rows.forEach((tr,r)=>{
+    occ[r] = occ[r] || [];
+    let c = 0;
+    [...tr.cells].forEach(cell=>{
+      while(occ[r][c]) c++;
+      const cs = cell.colSpan||1, rs = cell.rowSpan||1;
+      for(let i=0;i<rs;i++){ occ[r+i] = occ[r+i]||[]; for(let j=0;j<cs;j++) occ[r+i][c+j]=true; }
+      info.push({cell, start:c, cs});
+      c += cs;
+    });
+  });
+  const rvCols = new Set();
+  info.forEach(o=>{
+    const t = o.cell.textContent.trim();
+    if(o.cs===1 && (/^RV/.test(t) || t==='잔가율')) rvCols.add(o.start);
+  });
+  if(!rvCols.size) return;
+  // thead 수정 (group colspan 감소 → 단일 RV 셀 제거)
+  info.forEach(o=>{
+    let removed = 0;
+    for(let k=o.start;k<o.start+o.cs;k++) if(rvCols.has(k)) removed++;
+    if(!removed) return;
+    if(o.cs===1) o.cell.remove(); else o.cell.colSpan = o.cs - removed;
+  });
+  const total = (occ[0]||[]).length - rvCols.size;
+  // tbody 수정
+  [...table.tBodies[0].rows].forEach(tr=>{
+    const cells = [...tr.cells];
+    if(cells.some(c=>c.colSpan>1)){
+      // 안내/placeholder 행: colspan 보정
+      cells.forEach(c=>{ if(c.colSpan>1) c.colSpan = cells.length===1 ? total : total-(cells.length-1); });
+    } else {
+      [...rvCols].sort((a,b)=>b-a).forEach(idx=>{ if(cells[idx]) cells[idx].remove(); });
+    }
+  });
+}
+
+function buildPdfReport(){
+  const tableId = _mode==='fee' ? 'feeTable' : _mode==='pay' ? 'payTable' : _mode==='paysum' ? 'paySumTable' : _mode==='max2' ? 'max2Table' : 'advTable';
+  const clone = document.getElementById(tableId).cloneNode(true);
+  clone.removeAttribute('id'); clone.style.display = '';
+  pdfRemoveRvCols(clone);
+  // 고객 송부용 정리: 경고 표시/붉은 강조/(기준) 라벨 제거
+  clone.querySelectorAll('tr').forEach(tr=>{ tr.style.background=''; });
+  clone.querySelectorAll('td,th').forEach(td=>{
+    td.style.color=''; td.style.fontWeight = td.tagName==='TD' ? td.style.fontWeight : '';
+    if(td.tagName==='TD' && td.style.background) td.style.background='';
+    td.querySelectorAll('span').forEach(s=>{ if(s.textContent.includes('(기준)')) s.remove(); });
+    td.innerHTML = td.innerHTML.replace(/\s*⚠/g,'');
+  });
+  clone.querySelectorAll('.col-sep').forEach(td=>{ td.style.borderLeft='2px solid #94a3b8'; });
+
+  const now = new Date();
+  const dateStr = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}`;
+  const costTxt = fmtW(numVal('gt-cost'));
+  const svcTxt  = fmtW(numVal('gt-svc'));
+  const mrgTxt  = (fltVal('gt-margin')) + '%';
+  const subTitle = document.getElementById('tblTitle').textContent;
+
+  let host = document.getElementById('pdfReport');
+  if(!host){ host = document.createElement('div'); host.id='pdfReport'; document.body.appendChild(host); }
+  host.innerHTML = `
+    <div class="pr-head">
+      <div style="display:flex;align-items:center;"><div class="pr-logo">RE:ON</div><div class="pr-title">구독료 산정 테이블</div></div>
+      <div class="pr-date">${dateStr}</div>
+    </div>
+    <div class="pr-cond">
+      <div class="pr-box"><div class="k">제품원가 (VAT포함)</div><div class="v">${costTxt}</div></div>
+      <div class="pr-box"><div class="k">서비스 구독료 (월)</div><div class="v">${svcTxt}</div></div>
+      <div class="pr-box"><div class="k">마진율</div><div class="v">${mrgTxt}</div></div>
+    </div>
+    <div class="pr-sub">${subTitle}</div>
+    <div id="pdfTblSlot"></div>
+    <div class="pr-foot">RE:ON · 한국기업렌탈(KBR)</div>`;
+  host.querySelector('#pdfTblSlot').appendChild(clone);
+  return host;
+}
+
+function pdfInputsReady(){
+  if(_mode==='fee')    return numVal('gt-base1')>0 && (document.getElementById('gt-term2').value==='0' || numVal('gt-base2')>0);
+  if(_mode==='pay')    return numVal('gt-pay')>0;
+  if(_mode==='paysum') return numVal('gt-paysum')>0;
+  if(_mode==='max2')   return numVal('gt-m2-base1')>0;
+  return numVal('gt-adv-base1')>0 && (document.getElementById('gt-adv-term2').value==='0' || numVal('gt-adv-base2')>0);
+}
+
+async function makePdf(){
+  if(!window.html2canvas || !(window.jspdf && window.jspdf.jsPDF)){
+    alert('PDF 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 새로고침해 주세요.');
+    return;
+  }
+  if(numVal('gt-cost')===0 || !pdfInputsReady()){
+    alert('제품원가와 기준값을 입력하여 테이블을 생성한 뒤 PDF를 만들어 주세요.');
+    return;
+  }
+  if(document.getElementById('gt-warn-rv').style.display !== 'none'){
+    if(!confirm('잔가율 범위(10%~95%)를 벗어난 구간이 포함되어 있습니다.\n해당 구간을 포함하여 PDF를 생성할까요?')) return;
+  }
+  const btn = document.getElementById('btnPdf');
+  const orig = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '⏳ 생성 중…';
+  try{
+    const host = buildPdfReport();
+    const canvas = await html2canvas(host, {scale:2, backgroundColor:'#ffffff', useCORS:true, windowWidth:1200});
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({orientation:'landscape', unit:'mm', format:'a4'});
+    const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+    const m = 8;
+    let w = pw - m*2, h = w * canvas.height / canvas.width;
+    if(h > ph - m*2){ h = ph - m*2; w = h * canvas.width / canvas.height; }
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', (pw-w)/2, m, w, h);
+    const t = new Date();
+    const stamp = `${t.getFullYear()}${String(t.getMonth()+1).padStart(2,'0')}${String(t.getDate()).padStart(2,'0')}`;
+    const names = {fee:'월구독료기준', pay:'정산금액기준', paysum:'정산금액합계기준', max2:'2회독최대구독료', adv:'선수금기준'};
+    const filename = `REON_구독료산정테이블_${names[_mode]}_${stamp}.pdf`;
+    showPdfSheet(pdf.output('blob'), filename);
+    host.innerHTML = '';
+  }catch(e){
+    console.error(e);
+    alert('PDF 생성 중 오류가 발생했습니다: ' + (e && e.message ? e.message : e));
+  }finally{
+    btn.disabled = false; btn.innerHTML = orig;
+  }
+}
+
+function showPdfSheet(blob, filename){
+  const old = document.getElementById('pdfSheet'); if(old) old.remove();
+  const url = URL.createObjectURL(blob);
+  const file = new File([blob], filename, {type:'application/pdf'});
+  const canShare = !!(navigator.canShare && navigator.canShare({files:[file]}));
+  const el = document.createElement('div');
+  el.id = 'pdfSheet';
+  el.innerHTML = `<div class="sheet">
+    <h3>✅ PDF가 준비되었습니다</h3>
+    <p>${filename}</p>
+    ${canShare ? '<button class="btn" id="pdfShareBtn" style="background:#5b3cf5;border-color:#5b3cf5;color:#fff;">📤 공유 (카카오톡·메일 등)</button>' : ''}
+    <a class="btn" id="pdfSaveBtn" href="${url}" download="${filename}" style="text-decoration:none;">💾 저장</a>
+    <a class="btn" href="${url}" target="_blank" rel="noopener" style="text-decoration:none;">👀 미리보기</a>
+    <button class="btn" id="pdfCloseBtn">닫기</button>
+  </div>`;
+  document.body.appendChild(el);
+  el.addEventListener('click', e=>{ if(e.target===el) el.remove(); });
+  el.querySelector('#pdfCloseBtn').onclick = ()=> el.remove();
+  const sb = el.querySelector('#pdfShareBtn');
+  if(sb) sb.onclick = async ()=>{ try{ await navigator.share({files:[file], title:filename}); }catch(e){ /* 사용자 취소 */ } };
 }
 
 function gtReset(){
